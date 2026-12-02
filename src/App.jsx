@@ -13,6 +13,8 @@ export default function App() {
   const [donors, setDonors] = useState([])
   const [requests, setRequests] = useState([])
   const [stats, setStats] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [search, setSearch] = useState({ blood_group: '', area: '' })
   // Debounced copy of `search` so typing doesn't fire an API call per keystroke
   const [debouncedSearch, setDebouncedSearch] = useState(search)
@@ -23,6 +25,8 @@ export default function App() {
   }, [search])
 
   const refresh = async () => {
+    setLoading(true)
+    setError(null)
     try {
       const [d, r, s] = await Promise.all([
         getDonors(debouncedSearch),
@@ -34,10 +38,57 @@ export default function App() {
       setStats(s)
     } catch (e) {
       console.error('Fetch failed', e)
+      setError('Unable to load data. Please check your connection and try again.')
+    } finally {
+      setLoading(false)
     }
   }
 
   useEffect(() => { refresh() }, [debouncedSearch])
+
+  const handleDonorCreated = async () => {
+    await refresh()
+  }
+
+  const handleRequestCreated = async () => {
+    await refresh()
+  }
+
+  if (loading) {
+    return (
+      <div className="app loading">
+        <nav className="nav">
+          <div className="container">
+            <div className="logo">🩸 <span>RoktoDao</span></div>
+          </div>
+        </nav>
+        <div className="container" style={{ padding: '4rem 1rem', textAlign: 'center' }}>
+          <div className="pulse" style={{ fontSize: '4rem', marginBottom: '1rem' }}>🩸</div>
+          <p>Loading…</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="app">
+        <nav className="nav">
+          <div className="container">
+            <div className="logo">🩸 <span>RoktoDao</span></div>
+          </div>
+        </nav>
+        <div className="container" style={{ padding: '4rem 1rem', textAlign: 'center' }}>
+          <div className="alert alert-error" style={{ display: 'inline-block' }}>
+            {error}
+          </div>
+          <button className="submit-btn" onClick={refresh} style={{ marginTop: '1rem' }}>
+            🔄 Retry
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="app">
@@ -68,7 +119,7 @@ export default function App() {
         <div className="container">
           <h2>Become a Donor</h2>
           <p className="sub">Register yourself. You might save a life tomorrow.</p>
-          <DonorForm onCreated={refresh} />
+          <DonorForm onCreated={handleDonorCreated} />
         </div>
       </section>
 
@@ -88,7 +139,7 @@ export default function App() {
         <div className="container">
           <h2>Request Blood</h2>
           <p className="sub">In an emergency? Post a request. Our donors will respond.</p>
-          <RequestForm onCreated={refresh} />
+          <RequestForm onCreated={handleRequestCreated} />
         </div>
       </section>
 
